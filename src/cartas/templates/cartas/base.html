@@ -1,0 +1,163 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="{% static 'cartas/scry_n_icono.png' %}">
+<title>{% block titulo %}Scry N{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  /* ====== TUS COLORES: escala de grises a partir de #86878A (el 500). Cambia solo esto ====== */
+  :root {
+    --gris-50:  #F5F5F6;
+    --gris-100: #ECECEC;
+    --gris-200: #D6D6D7;
+    --gris-300: #B9B9BB;
+    --gris-400: #9E9FA1;
+    --gris-500: #86878A;   /* el principal */
+    --gris-600: #6B6C6E;
+    --gris-700: #505153;
+    --gris-800: #363637;
+    --gris-900: #1D1E1E;
+
+    --fondo: var(--gris-900);
+    --panel: var(--gris-800);
+    --texto: var(--gris-50);
+    --texto-suave: var(--gris-300);
+    --borde: var(--gris-700);
+    --buscador-fondo: var(--gris-800);
+    --acento: var(--gris-100);        /* botones activos, enlaces */
+    --linea: var(--gris-100);         /* línea del precio en la gráfica */
+    --rango: var(--gris-500);         /* abanico de la predicción */
+    --sube: #3ddc84;                  /* verde y rojo más vivos: sobre oscuro se leen mejor */
+    --baja: #ff5c5c;
+    --radio: 2px;                     /* esquinas casi rectas */
+    --fuente: "Space Grotesk", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--fuente); background: var(--fondo); color: var(--texto); line-height: 1.45;
+         min-height: 100vh; display: flex; flex-direction: column; }
+  .panel { background: var(--panel); border: 1px solid var(--borde); border-radius: var(--radio); padding: 18px; }
+  .suave { color: var(--texto-suave); }
+  .num { font-variant-numeric: tabular-nums; }
+  button { font: inherit; cursor: pointer; }
+  a { color: var(--acento); }
+  :focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+
+  /* Buscador (el mismo en las dos páginas) */
+  .buscador { position: relative; }
+  .buscador input { width: 100%; font: inherit; font-size: 1.05rem; padding: 11px 14px; border: 1px solid var(--borde);
+                    border-radius: var(--radio); background: var(--buscador-fondo); color: var(--texto); }
+  .buscador input:focus { background: var(--panel); border-color: var(--gris-500); outline: none;
+                          box-shadow: 0 0 0 3px var(--gris-200); }
+  .sugerencias { position: absolute; z-index: 10; left: 0; right: 0; top: calc(100% + 4px); background: var(--panel);
+                 border: 1px solid var(--borde); border-radius: var(--radio); list-style: none; margin: 0; padding: 4px 0;
+                 box-shadow: 0 6px 20px rgba(29, 30, 30, .08); text-align: left; }
+  .sugerencias li { padding: 7px 14px; cursor: pointer; }
+  .sugerencias li[aria-selected="true"], .sugerencias li:hover { background: var(--gris-100); }
+
+  /* Últimas búsquedas (abajo, en las dos páginas) */
+  .historial { width: 100%; max-width: 1200px; margin: auto auto 0; padding: 24px 24px 32px; }
+  .historial-cabecera { display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+                        border-top: 1px solid var(--borde); padding-top: 16px; }
+  .historial h2 { font-size: 1rem; margin: 0 0 10px; color: var(--texto-suave); font-weight: 600; }
+  .historial-borrar { background: none; border: 0; color: var(--texto-suave); font-size: .85rem; text-decoration: underline; }
+  .historial-lista { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; }
+  .reciente { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 6px;
+              background: var(--panel); border: 1px solid var(--borde); border-radius: var(--radio);
+              color: var(--texto); text-decoration: none; max-width: 260px; }
+  .reciente:hover { border-color: var(--gris-400); background: var(--gris-50); }
+  .reciente img, .reciente .sin-imagen { width: 34px; height: 47px; border-radius: 3px; object-fit: cover;
+                                         background: var(--gris-200); flex: 0 0 auto; }
+  .reciente span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; }
+  .reciente small { display: block; color: var(--texto-suave); font-size: .75rem; }
+{% block estilos %}{% endblock %}
+</style>
+</head>
+<body>
+{% block contenido %}{% endblock %}
+
+<section class="historial" id="historial" hidden aria-label="Últimas búsquedas">
+  <div class="historial-cabecera">
+    <h2>Últimas búsquedas</h2>
+    <button class="historial-borrar" id="borrar-historial" type="button">Borrar</button>
+  </div>
+  <div class="historial-lista" id="historial-lista"></div>
+</section>
+
+<script>
+/* ---------- ayudantes comunes ---------- */
+const eur = v => v == null ? '—' : v.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
+const pct = v => v == null ? '—' : (v * 100).toLocaleString('es-ES', { maximumFractionDigits: v < 0.1 ? 1 : 0 }) + ' %';
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ---------- buscador con autocompletado: alElegir(nombre) decide qué pasa al elegir ---------- */
+function activarBuscador(alElegir) {
+  const input = document.getElementById('busqueda');
+  const lista = document.getElementById('sugerencias');
+  let temporizador, activa = -1;
+  const cerrar = () => { lista.hidden = true; input.setAttribute('aria-expanded', false); };
+  const elegir = nombre => { cerrar(); if (nombre.trim()) alElegir(nombre.trim()); };
+
+  input.addEventListener('input', () => {
+    clearTimeout(temporizador);
+    temporizador = setTimeout(async () => {
+      const q = input.value.trim();
+      if (q.length < 2) return cerrar();
+      const r = await fetch(`/api/buscar?q=${encodeURIComponent(q)}`).then(r => r.json());
+      activa = -1;
+      lista.innerHTML = r.nombres.map(n => `<li role="option">${esc(n)}</li>`).join('');
+      lista.hidden = !r.nombres.length;
+      input.setAttribute('aria-expanded', r.nombres.length > 0);
+      [...lista.children].forEach(li => li.addEventListener('click', () => elegir(li.textContent)));
+    }, 200);
+  });
+  input.addEventListener('keydown', e => {
+    const items = [...lista.children];
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!items.length) return;
+      activa = (activa + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      items.forEach((li, i) => li.setAttribute('aria-selected', i === activa));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const elegido = items[activa] || (lista.hidden ? null : items[0]);
+      elegir(elegido ? elegido.textContent : input.value);
+    } else if (e.key === 'Escape') cerrar();
+  });
+  document.addEventListener('click', e => { if (!e.target.closest('.buscador')) cerrar(); });
+}
+
+/* ---------- últimas búsquedas: un array guardado en el navegador (localStorage) ---------- */
+const CLAVE_HISTORIAL = 'magic_ultimas_busquedas';
+const MAX_HISTORIAL = 8;
+
+function leerHistorial() {
+  try { return JSON.parse(localStorage.getItem(CLAVE_HISTORIAL)) || []; } catch { return []; }
+}
+function guardarEnHistorial(carta) {
+  // la más reciente primero, sin repetir la misma impresión, como mucho MAX_HISTORIAL
+  const historial = [carta, ...leerHistorial().filter(c => c.id !== carta.id)].slice(0, MAX_HISTORIAL);
+  try { localStorage.setItem(CLAVE_HISTORIAL, JSON.stringify(historial)); } catch { /* navegador sin almacenamiento */ }
+  pintarHistorial();
+}
+function pintarHistorial() {
+  const historial = leerHistorial();
+  document.getElementById('historial').hidden = !historial.length;
+  document.getElementById('historial-lista').innerHTML = historial.map(c => `
+    <a class="reciente" href="/carta/?carta=${encodeURIComponent(c.id)}" title="${esc(c.nombre)} (${esc(c.set)})">
+      ${c.imagen ? `<img src="${esc(c.imagen)}" alt="" loading="lazy">` : '<div class="sin-imagen"></div>'}
+      <span>${esc(c.nombre)}<small>${esc(c.set)}</small></span>
+    </a>`).join('');
+}
+document.getElementById('borrar-historial').addEventListener('click', () => {
+  try { localStorage.removeItem(CLAVE_HISTORIAL); } catch { }
+  pintarHistorial();
+});
+pintarHistorial();
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Predictor de precios Magic</title>
+<style>
+  /* ====== TUS COLORES: cambia solo esto ====== */
+  :root {
+    --fondo: #f4f5f7;
+    --panel: #ffffff;
+    --texto: #1d2129;
+    --texto-suave: #5f6775;
+    --borde: #dde1e7;
+    --acento: #2f5bd3;          /* botones activos, enlaces */
+    --linea: #2f5bd3;           /* línea del precio en la gráfica */
+    --rango: #2f5bd3;           /* abanico de la predicción */
+    --sube: #1f8a4c;
+    --baja: #c0392b;
+    --radio: 10px;
+    --fuente: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--fuente); background: var(--fondo); color: var(--texto); line-height: 1.45; }
+  header { padding: 20px 24px 12px; max-width: 1200px; margin: 0 auto; }
+  h1 { font-size: 1.35rem; margin: 0 0 12px; }
+  main { max-width: 1200px; margin: 0 auto; padding: 0 24px 40px; }
+  .panel { background: var(--panel); border: 1px solid var(--borde); border-radius: var(--radio); padding: 18px; }
+  .suave { color: var(--texto-suave); }
+  .num { font-variant-numeric: tabular-nums; }
+  button { font: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+
+  /* Buscador */
+  .buscador { position: relative; max-width: 560px; }
+  .buscador input { width: 100%; font: inherit; font-size: 1.05rem; padding: 11px 14px; border: 1px solid var(--borde);
+                    border-radius: var(--radio); background: var(--panel); color: var(--texto); }
+  .sugerencias { position: absolute; z-index: 10; left: 0; right: 0; top: calc(100% + 4px); background: var(--panel);
+                 border: 1px solid var(--borde); border-radius: var(--radio); list-style: none; margin: 0; padding: 4px 0;
+                 box-shadow: 0 6px 20px rgba(0,0,0,.08); }
+  .sugerencias li { padding: 7px 14px; cursor: pointer; }
+  .sugerencias li[aria-selected="true"], .sugerencias li:hover { background: var(--fondo); }
+
+  /* Impresiones (miniaturas) */
+  .impresiones { display: flex; gap: 10px; overflow-x: auto; padding: 6px 2px 12px; margin: 8px 0 14px; }
+  .impresion { flex: 0 0 auto; width: 92px; border: 2px solid transparent; border-radius: 8px; background: none;
+               padding: 3px; text-align: center; color: var(--texto); }
+  .impresion img { width: 100%; border-radius: 5px; display: block; }
+  .impresion small { display: block; font-size: .72rem; margin-top: 3px; }
+  .impresion[aria-pressed="true"] { border-color: var(--acento); }
+
+  /* Ficha + predicción */
+  .rejilla { display: grid; grid-template-columns: minmax(240px, 320px) 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 820px) { .rejilla { grid-template-columns: 1fr; } }
+  .carta-img { width: 100%; border-radius: 14px; display: block; }
+  .datos h2 { font-size: 1.15rem; margin: 14px 0 2px; }
+  .datos p { margin: 6px 0; }
+  .oraculo { white-space: pre-line; font-size: .93rem; }
+  .simbolo { height: 1.05em; vertical-align: -0.15em; margin: 0 1px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .chip { font-size: .75rem; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--borde); }
+  .chip.legal { border-color: var(--sube); color: var(--sube); }
+  .chip.no { opacity: .45; text-decoration: line-through; }
+
+  .cabecera-pred { display: flex; flex-wrap: wrap; gap: 12px; align-items: baseline; justify-content: space-between; }
+  .hoy { font-size: 1rem; }
+  .hoy strong { font-size: 1.5rem; }
+  .selector { display: inline-flex; border: 1px solid var(--borde); border-radius: var(--radio); overflow: hidden; }
+  .selector button { border: 0; background: var(--panel); color: var(--texto); padding: 6px 12px; }
+  .selector button + button { border-left: 1px solid var(--borde); }
+  .selector button[aria-pressed="true"] { background: var(--acento); color: #fff; }
+  .estrella { margin: 18px 0 6px; }
+  .estrella .grande { font-size: 2.1rem; font-weight: 700; }
+  .estrella .cambio { font-weight: 600; margin-left: 8px; }
+  .sube { color: var(--sube); } .baja { color: var(--baja); }
+  .grafica { position: relative; margin-top: 10px; }
+  .grafica svg { width: 100%; height: auto; display: block; }
+  .tooltip { position: absolute; pointer-events: none; background: var(--texto); color: var(--panel); font-size: .8rem;
+             padding: 4px 8px; border-radius: 6px; white-space: nowrap; transform: translate(-50%, -120%); display: none; }
+  .probabilidades { display: grid; gap: 10px; margin-top: 16px; }
+  .prob { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; }
+  .barra { grid-column: 1 / -1; height: 6px; background: var(--fondo); border-radius: 99px; overflow: hidden; }
+  .barra span { display: block; height: 100%; background: var(--acento); }
+  .aviso { padding: 14px; border-radius: var(--radio); background: var(--fondo); }
+  .vacio { text-align: center; padding: 60px 20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Predictor de precios Magic</h1>
+  <div class="buscador">
+    <label for="busqueda" class="suave">Escribe el nombre de una carta</label>
+    <input id="busqueda" type="search" autocomplete="off" placeholder="Sheoldred, the Apocalypse" role="combobox"
+           aria-expanded="false" aria-controls="sugerencias">
+    <ul id="sugerencias" class="sugerencias" role="listbox" hidden></ul>
+  </div>
+</header>
+
+<main>
+  <div id="impresiones" class="impresiones" aria-label="Impresiones de la carta"></div>
+  <div id="contenido">
+    <div class="panel vacio suave">Busca una carta para ver su precio y lo que el modelo espera que haga.</div>
+  </div>
+</main>
+
+<script>
+const eur = v => v == null ? '—' : v.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
+const pct = v => v == null ? '—' : (v * 100).toLocaleString('es-ES', { maximumFractionDigits: v < 0.1 ? 1 : 0 }) + ' %';
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const simbolos = s => esc(s).replace(/\{([^}]+)\}/g, (_, x) =>
+  `<img class="simbolo" alt="{${x}}" src="https://svgs.scryfall.io/card-symbols/${x.replace('/', '')}.svg">`);
+const NOMBRES_ACABADO = { normal: 'Normal', foil: 'Foil', etched: 'Etched' };
+
+const estado = { impresiones: [], ficha: null, h: 7 };
+
+/* ---------- buscador con autocompletado ---------- */
+const input = document.getElementById('busqueda');
+const lista = document.getElementById('sugerencias');
+let temporizador, activa = -1;
+
+input.addEventListener('input', () => {
+  clearTimeout(temporizador);
+  temporizador = setTimeout(async () => {
+    const q = input.value.trim();
+    if (q.length < 2) return cerrarLista();
+    const r = await fetch(`/api/buscar?q=${encodeURIComponent(q)}`).then(r => r.json());
+    pintarLista(r.nombres);
+  }, 200);
+});
+input.addEventListener('keydown', e => {
+  const items = [...lista.children];
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (!items.length) return;
+    activa = (activa + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+    items.forEach((li, i) => li.setAttribute('aria-selected', i === activa));
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    const elegido = items[activa] || items[0];
+    elegirNombre(elegido ? elegido.textContent : input.value);
+  } else if (e.key === 'Escape') cerrarLista();
+});
+document.addEventListener('click', e => { if (!e.target.closest('.buscador')) cerrarLista(); });
+
+function pintarLista(nombres) {
+  activa = -1;
+  lista.innerHTML = nombres.map(n => `<li role="option">${esc(n)}</li>`).join('');
+  lista.hidden = !nombres.length;
+  input.setAttribute('aria-expanded', nombres.length > 0);
+  [...lista.children].forEach(li => li.addEventListener('click', () => elegirNombre(li.textContent)));
+}
+function cerrarLista() { lista.hidden = true; input.setAttribute('aria-expanded', false); }
+
+/* ---------- impresiones ---------- */
+async function elegirNombre(nombre, idPreferido = null) {
+  cerrarLista();
+  input.value = nombre;
+  const r = await fetch(`/api/impresiones?nombre=${encodeURIComponent(nombre)}`).then(r => r.json());
+  estado.impresiones = r.impresiones;
+  if (!r.impresiones.length) {
+    document.getElementById('impresiones').innerHTML = '';
+    document.getElementById('contenido').innerHTML = `<div class="panel vacio suave">No encuentro «${esc(nombre)}».</div>`;
+    return;
+  }
+  const conPrecio = r.impresiones.find(i => Object.keys(i.precios).length) || r.impresiones[0];
+  const id = idPreferido || conPrecio.id;
+  pintarImpresiones(id);
+  if (!idPreferido) cargarCarta(id);
+}
+
+function pintarImpresiones(idActivo) {
+  const caja = document.getElementById('impresiones');
+  if (estado.impresiones.length < 2) { caja.innerHTML = ''; return; }
+  caja.innerHTML = estado.impresiones.map(i => {
+    const p = i.precios.normal ?? i.precios.foil ?? i.precios.etched;
+    return `<button class="impresion" data-id="${i.id}" aria-pressed="${i.id === idActivo}"
+              title="${esc(i.set_nombre)} #${esc(i.numero)}">
+              ${i.imagen ? `<img src="${i.imagen}" alt="" loading="lazy">` : ''}
+              <small>${esc(i.set)} · ${p != null ? eur(p) : 'sin precio'}</small></button>`;
+  }).join('');
+  caja.querySelectorAll('.impresion').forEach(b => b.addEventListener('click', () => {
+    caja.querySelectorAll('.impresion').forEach(x => x.setAttribute('aria-pressed', x === b));
+    cargarCarta(b.dataset.id);
+  }));
+}
+
+/* ---------- ficha de la carta ---------- */
+async function cargarCarta(id, acabado = null) {
+  const url = `/api/carta/${id}` + (acabado ? `?acabado=${acabado}` : '');
+  const r = await fetch(url);
+  if (!r.ok) return;
+  estado.ficha = await r.json();
+  history.replaceState(null, '', `?carta=${id}&acabado=${estado.ficha.acabado}`);
+  pintarFicha();
+}
+
+function pintarFicha() {
+  const { carta: c, acabado, acabados } = estado.ficha;
+  const legal = Object.entries(c.legalidades).map(([f, v]) =>
+    `<span class="chip ${v === 'legal' ? 'legal' : 'no'}">${f}</span>`).join('');
+  document.getElementById('contenido').innerHTML = `
+    <div class="rejilla">
+      <section class="panel datos">
+        ${c.imagen ? `<img class="carta-img" src="${c.imagen}" alt="${esc(c.nombre)}">` : ''}
+        <h2>${esc(c.nombre)} ${c.coste ? `<span>${simbolos(c.coste)}</span>` : ''}</h2>
+        <p class="suave">${esc(c.tipo)}</p>
+        <p class="oraculo">${simbolos(c.texto)}</p>
+        <p class="suave">${esc(c.set_nombre)} (${esc(c.set)}) #${esc(c.numero)} · ${esc(c.rareza)}
+           ${c.fecha_salida ? '· ' + new Date(c.fecha_salida).getFullYear() : ''}</p>
+        ${c.edhrec_rank ? `<p class="suave">Popularidad en Commander (EDHREC): #${c.edhrec_rank.toLocaleString('es-ES')}</p>` : ''}
+        ${c.artista ? `<p class="suave">Ilustración: ${esc(c.artista)}</p>` : ''}
+        <div class="chips">${legal}</div>
+        ${c.scryfall ? `<p><a href="${c.scryfall}" target="_blank" rel="noopener" style="color:var(--acento)">Ver en Scryfall</a></p>` : ''}
+      </section>
+      <section class="panel" id="prediccion">
+        <div class="cabecera-pred">
+          <div class="hoy">Hoy <strong class="num">${eur(estado.ficha.historial.at(-1)?.precio)}</strong>
+            <span class="suave">precio ${NOMBRES_ACABADO[acabado].toLowerCase()}</span></div>
+          ${acabados.length > 1 ? `<div class="selector" role="group" aria-label="Acabado">${acabados.map(a =>
+            `<button data-acabado="${a}" aria-pressed="${a === acabado}">${NOMBRES_ACABADO[a]}</button>`).join('')}</div>` : ''}
+        </div>
+        <div id="estrella"></div>
+      </section>
+    </div>`;
+  document.querySelectorAll('[data-acabado]').forEach(b =>
+    b.addEventListener('click', () => cargarCarta(c.id, b.dataset.acabado)));
+  pintarPrediccion();
+}
+
+/* ---------- la estrella: la predicción ---------- */
+function pintarPrediccion() {
+  const { prediccion: p, historial, tasas_normales: t } = estado.ficha;
+  const caja = document.getElementById('estrella');
+  if (!p || p.tipo === 'sin_datos') {
+    caja.innerHTML = `<p class="aviso">${esc(p ? p.motivo : 'Sin predicción')}</p>` + (historial.length ? grafica(historial) : '');
+    activarTooltip(); return;
+  }
+  if (p.tipo === 'granel') {
+    caja.innerHTML = `<p class="aviso">Carta de granel (menos de 0,10 €): a ese precio los movimientos son céntimos de ruido,
+      así que no se predice.</p>` + grafica(historial);
+    activarTooltip(); return;
+  }
+  let html = '';
+  if (p.tipo === 'precio') {
+    const horizontes = Object.keys(p.predicciones).map(Number);
+    if (!horizontes.includes(estado.h)) estado.h = horizontes.includes(7) ? 7 : horizontes[0];
+    const v = p.predicciones[estado.h];
+    const cambio = v.precio / p.hoy - 1;
+    html += `
+      <div class="cabecera-pred" style="margin-top:14px">
+        <span class="suave">¿Cuánto valdrá dentro de…?</span>
+        <div class="selector" role="group" aria-label="Días vista">${horizontes.map(h =>
+          `<button data-h="${h}" aria-pressed="${h === estado.h}">${h} ${h === 1 ? 'día' : 'días'}</button>`).join('')}</div>
+      </div>
+      <div class="estrella">
+        <div class="suave">A ${estado.h} ${estado.h === 1 ? 'día' : 'días'}, lo más probable:</div>
+        <span class="grande num">${eur(v.precio)}</span>
+        <span class="cambio num ${cambio > 0.005 ? 'sube' : cambio < -0.005 ? 'baja' : 'suave'}">
+          ${cambio > 0 ? '+' : ''}${(cambio * 100).toLocaleString('es-ES', { maximumFractionDigits: 1 })} %</span>
+        <div>Entre <strong class="num">${eur(v.bajo)}</strong> y <strong class="num">${eur(v.alto)}</strong>
+          <span class="suave">(8 de cada 10 veces cae en este rango)</span></div>
+      </div>`;
+  } else {
+    html += `<p class="aviso" style="margin-top:14px">Carta barata (menos de 0,50 €): aquí el precio exacto es ruido,
+      lo que interesa es si va a pegar un <strong>estirón</strong>.</p>`;
+  }
+  html += grafica(historial, p.tipo === 'precio' ? p.predicciones[estado.h] : null, estado.h);
+
+  const probs = [];
+  if (p.movimiento) {
+    const m = p.movimiento, u = Math.round(m.umbral * 100);
+    probs.push([`Subir más de un ${u} % en ${m.dias} días`, m.prob_subir, t.subir, 'sube']);
+    probs.push([`Bajar más de un ${u} % en ${m.dias} días`, m.prob_bajar, t.bajar, 'baja']);
+  }
+  const est = p.tipo === 'subidon' ? { dias: p.dias, probabilidad: p.probabilidad } : p.subidon;
+  if (est) probs.push([`Estirón: subir más de un 50 % en ${est.dias} días`, est.probabilidad, t.estiron, 'sube']);
+  if (probs.length) {
+    html += `<div class="probabilidades">${probs.filter(x => x[1] != null).map(([txt, prob, base, cls]) => `
+      <div class="prob">
+        <span>${txt}</span>
+        <strong class="num ${prob > 2 * (base || 1) ? cls : ''}">${pct(prob)}</strong>
+        <div class="barra"><span style="width:${Math.min(100, prob * 100)}%"></span></div>
+        ${base ? `<small class="suave">Lo normal: ${pct(base)}${prob && base ? ` · esta carta: ×${(prob / base).toLocaleString('es-ES', { maximumFractionDigits: 1 })}` : ''}</small>` : ''}
+      </div>`).join('')}</div>`;
+  }
+  html += `<p class="suave" style="font-size:.8rem;margin-top:14px">${p.origen === 'nube'
+  ? `Calculado en la nube (AWS Lambda) en ${p.segundos_en_la_nube ?? '?'} s`
+  : 'Calculado en local'}</p>`;
+
+  caja.innerHTML = html;
+  caja.querySelectorAll('[data-h]').forEach(b => b.addEventListener('click', () => {
+    estado.h = Number(b.dataset.h); pintarPrediccion();
+  }));
+  activarTooltip();
+}
+
+/* ---------- gráfica: historial + abanico de la predicción (SVG a mano, sin librerías) ---------- */
+function grafica(historial, pred = null, h = 0) {
+  const W = 640, H = 240, m = { i: 48, d: 16, a: 12, b: 26 };
+  const n = historial.length;
+  if (n < 2) return '';
+  const extra = pred ? Math.max(h, 3) : 0;
+  const valores = historial.map(x => x.precio).concat(pred ? [pred.bajo, pred.alto] : []);
+  let min = Math.min(...valores), max = Math.max(...valores);
+  const pad = (max - min) * 0.08 || max * 0.05 || 1; min = Math.max(0, min - pad); max += pad;
+  const X = i => m.i + (i / (n - 1 + extra)) * (W - m.i - m.d);
+  const Y = v => m.a + (1 - (v - min) / (max - min)) * (H - m.a - m.b);
+  // marcas del eje "redondas" (0,10 / 0,20...), con los decimales que hagan falta para que no se repitan
+  const bruto = (max - min) / 3, mag = 10 ** Math.floor(Math.log10(bruto));
+  const paso = [1, 2, 2.5, 5, 10].map(k => k * mag).find(k => k >= bruto);
+  const decimales = Math.max(2, -Math.floor(Math.log10(paso)));
+  const marcas = [];
+  for (let v = Math.ceil(min / paso) * paso; v <= max + 1e-9; v += paso) marcas.push(v);
+  const rejilla = marcas.map(v => `<line x1="${m.i}" x2="${W - m.d}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--borde)" stroke-width="1"/>
+      <text x="${m.i - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="var(--texto-suave)">${
+        v.toLocaleString('es-ES', { minimumFractionDigits: decimales, maximumFractionDigits: decimales })} €</text>`).join('');
+  const linea = historial.map((x, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(x.precio).toFixed(1)}`).join('');
+  let abanico = '';
+  if (pred) {
+    const x0 = X(n - 1), y0 = Y(historial[n - 1].precio), x1 = X(n - 1 + h);
+    abanico = `<polygon points="${x0},${y0} ${x1},${Y(pred.alto)} ${x1},${Y(pred.bajo)}" fill="var(--rango)" opacity=".18"/>
+      <line x1="${x0}" y1="${y0}" x2="${x1}" y2="${Y(pred.precio)}" stroke="var(--rango)" stroke-width="2" stroke-dasharray="5 4"/>
+      <circle cx="${x1}" cy="${Y(pred.precio)}" r="4.5" fill="var(--rango)" stroke="var(--panel)" stroke-width="2"/>
+      <text x="${x1}" y="${H - 8}" text-anchor="end" font-size="11" fill="var(--texto-suave)">+${h} ${h === 1 ? 'día' : 'días'}</text>`;
+  }
+  const fecha = f => new Date(f).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+  return `<div class="grafica" data-n="${n}">
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Historial de precios${pred ? ' y predicción' : ''}">
+      ${rejilla}${abanico}
+      <path d="${linea}" fill="none" stroke="var(--linea)" stroke-width="2" stroke-linejoin="round"/>
+      <text x="${m.i}" y="${H - 8}" font-size="11" fill="var(--texto-suave)">${fecha(historial[0].fecha)}</text>
+      <text x="${X(n - 1)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="var(--texto-suave)">hoy</text>
+      <line class="cruz" x1="0" x2="0" y1="${m.a}" y2="${H - m.b}" stroke="var(--texto-suave)" stroke-width="1" visibility="hidden"/>
+      <circle class="punto" r="4" fill="var(--linea)" stroke="var(--panel)" stroke-width="2" visibility="hidden"/>
+      <rect class="zona" x="${m.i}" y="0" width="${X(n - 1) - m.i}" height="${H}" fill="transparent"/>
+    </svg><div class="tooltip"></div></div>`;
+}
+
+function activarTooltip() {
+  const g = document.querySelector('.grafica');
+  if (!g) return;
+  const svg = g.querySelector('svg'), zona = g.querySelector('.zona'), tip = g.querySelector('.tooltip');
+  const cruz = g.querySelector('.cruz'), punto = g.querySelector('.punto');
+  const hist = estado.ficha.historial, n = hist.length;
+  const linea = svg.querySelector('path').getAttribute('d').slice(1).split('L').map(p => p.split(',').map(Number));
+  zona.addEventListener('mousemove', e => {
+    const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+    const loc = pt.matrixTransform(svg.getScreenCTM().inverse());
+    let i = 0, mejor = Infinity;
+    linea.forEach(([x], k) => { const d = Math.abs(x - loc.x); if (d < mejor) { mejor = d; i = k; } });
+    const [x, y] = linea[i];
+    cruz.setAttribute('x1', x); cruz.setAttribute('x2', x); cruz.setAttribute('visibility', 'visible');
+    punto.setAttribute('cx', x); punto.setAttribute('cy', y); punto.setAttribute('visibility', 'visible');
+    const escala = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+    tip.style.left = x * escala + 'px'; tip.style.top = y * escala + 'px'; tip.style.display = 'block';
+    tip.textContent = `${new Date(hist[i].fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}: ${eur(hist[i].precio)}`;
+  });
+  zona.addEventListener('mouseleave', () => {
+    tip.style.display = 'none'; cruz.setAttribute('visibility', 'hidden'); punto.setAttribute('visibility', 'hidden');
+  });
+}
+
+/* ---------- si la URL trae ?carta=..., se abre directamente ---------- */
+(async () => {
+  const q = new URLSearchParams(location.search);
+  if (q.get('carta')) {
+    await cargarCarta(q.get('carta'), q.get('acabado'));
+    if (estado.ficha) await elegirNombre(estado.ficha.carta.nombre, q.get('carta'));
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# En la imagen de la Lambda solo entra lo que necesita: el algoritmo, la carpeta nube y los modelos de producción
+*
+!src/utils/algoritmo/
+!src/utils/nube/
+!src/model/production/
+**/__pycache__

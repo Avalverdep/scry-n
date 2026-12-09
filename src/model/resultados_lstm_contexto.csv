@@ -1,0 +1,3 @@
+umbral,direccion,modelo,casos_examen,pasa_de_verdad_%,auc,precision_top1_%,precision_top5_%
+20%,sube,lstm + contexto,855946,4.4,0.823,44.2,27.8
+20%,baja,lstm + contexto,855946,2.31,0.863,29.7,17.1

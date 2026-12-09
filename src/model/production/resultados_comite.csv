@@ -1,0 +1,7 @@
+direccion,modelo,casos,pasa_de_verdad_%,auc,precision_top1_%
+sube,lightgbm,427973,4.85,0.834,44.8
+sube,red (lstm v2),427973,4.85,0.824,50.0
+sube,comité (media),427973,4.85,0.836,50.5
+baja,lightgbm,427973,2.41,0.867,29.4
+baja,red (lstm v2),427973,2.41,0.859,29.3
+baja,comité (media),427973,2.41,0.872,32.3

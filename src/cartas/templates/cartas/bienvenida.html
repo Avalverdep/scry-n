@@ -1,0 +1,33 @@
+
+{% extends "cartas/base.html" %}
+{% load static %}
+{% block titulo %}Predictor de precios Magic{% endblock %}
+
+{% block estilos %}
+  .bienvenida { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+                padding: 12vh 24px 40px; text-align: center; }
+  .bienvenida h1 { font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1.1; margin: 0 0 12px; letter-spacing: -0.02em; }
+  .bienvenida p { max-width: 34rem; margin: 0 0 32px; color: var(--texto-suave); font-size: 1.1rem; }
+  .bienvenida .buscador { width: min(620px, 100%); }
+  .bienvenida .buscador input { font-size: 1.25rem; padding: 18px 22px; border-radius: 14px; }
+  .bienvenida .ayuda { margin-top: 14px; font-size: .9rem; color: var(--texto-suave); }
+{% endblock %}
+
+{% block contenido %}
+<main class="bienvenida">
+  <img class="titulo" src="{% static 'cartas/scry_n_logo.png' %}" alt="Scry N">
+  <div class="buscador">
+    <input id="busqueda" type="search" autocomplete="off" placeholder="Prueba a introducir una carta" role="combobox"
+           aria-label="Nombre de la carta" aria-expanded="false" aria-controls="sugerencias" autofocus>
+    <ul id="sugerencias" class="sugerencias" role="listbox" hidden></ul>
+  </div>
+  
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Al elegir una carta, se abre la página de la carta con ese nombre ya buscado
+activarBuscador(nombre => { location.href = `/carta/?nombre=${encodeURIComponent(nombre)}`; });
+</script>
+{% endblock %}

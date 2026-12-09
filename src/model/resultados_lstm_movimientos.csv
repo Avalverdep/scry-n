@@ -1,0 +1,3 @@
+umbral,direccion,modelo,pasa_de_verdad_%,auc,precision_top1_%
+20%,sube,lstm,4.4,0.795,37.4
+20%,baja,lstm,2.3,0.846,24.5

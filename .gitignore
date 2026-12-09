@@ -1,0 +1,20 @@
+# Secretos: nunca al repositorio (la plantilla es src/.env.example)
+.env
+src/.env
+
+# Entornos y cachés
+venv/
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Datos grandes: se regeneran con los comandos del README
+src/data/descargas/*
+src/data/exportados/*
+!src/data/descargas/.gitkeep
+!src/data/exportados/.gitkeep
+logs_actualizacion.txt
+db.sqlite3
+
+# Archivos de más de 90 MB (GitHub no acepta más de 100 MB). El script de migración añade aquí los que encuentre.
